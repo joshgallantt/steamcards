@@ -2,7 +2,7 @@ use std::{future::Future, sync::Mutex, time::Duration};
 
 use anyhow::bail;
 use card::{Lookup, MarketPause};
-use chrono::{TimeDelta, Utc};
+use jiff::{SignedDuration, Timestamp};
 use reqwest::StatusCode;
 use steam_api::Reply;
 use tokio::time::Instant;
@@ -89,7 +89,7 @@ impl MarketQueue {
 
     /// Takes up a pause from before a restart.
     pub(crate) fn resume(&self, pause: MarketPause) {
-        let left = (pause.until - Utc::now()).to_std().unwrap_or_default();
+        let left = Duration::try_from(pause.until - Timestamp::now()).unwrap_or_default();
         *self.pause.lock().unwrap() = Some((Instant::now() + left, pause));
     }
 
@@ -97,7 +97,7 @@ impl MarketQueue {
     /// doesn't count the time a computer sleeps, and Steam's pause does.
     fn paused(&self) -> Option<MarketPause> {
         let (until, pause) = (*self.pause.lock().unwrap())?;
-        (Instant::now() < until && Utc::now() < pause.until).then_some(pause)
+        (Instant::now() < until && Timestamp::now() < pause.until).then_some(pause)
     }
 
     /// Steam turned a request down: a pause, twice as long as the last if
@@ -108,7 +108,7 @@ impl MarketQueue {
             (last.step * 2).min(self.pace.longest_pause)
         });
         let pause = MarketPause {
-            until: Utc::now() + TimeDelta::from_std(step).unwrap_or_default(),
+            until: Timestamp::now() + SignedDuration::try_from(step).unwrap_or_default(),
             step,
         };
         *paused = Some((Instant::now() + step, pause));
@@ -253,7 +253,7 @@ mod tests {
         let mut steps = Vec::new();
         for _ in 0..4 {
             let pause = queue.pause().unwrap();
-            let left = (pause.until - Utc::now()).to_std().unwrap_or_default();
+            let left = Duration::try_from(pause.until - Timestamp::now()).unwrap_or_default();
             tokio::time::sleep(left + SECOND).await;
             let Lookup::Paused(p) = ask(&queue, &stand, true).await else {
                 panic!("paused");
@@ -312,7 +312,7 @@ mod tests {
         *queue.pause.lock().unwrap() = Some((
             Instant::now() + 10 * MINUTE,
             MarketPause {
-                until: Utc::now() - TimeDelta::seconds(1),
+                until: Timestamp::now() - SignedDuration::from_secs(1),
                 step: 10 * MINUTE,
             },
         ));
@@ -329,7 +329,7 @@ mod tests {
     async fn a_pause_from_before_a_restart_holds() {
         let queue = MarketQueue::new(MarketPace::default());
         queue.resume(MarketPause {
-            until: Utc::now() + TimeDelta::minutes(40),
+            until: Timestamp::now() + SignedDuration::from_mins(40),
             step: 40 * MINUTE,
         });
         let stand = Stand::answering(&[429]);

@@ -1,8 +1,8 @@
 //! What to play, and how. Pure: the library, the preferences, what's been
 //! set aside and the time go in; an order and a plan come out.
 
-use chrono::{DateTime, Utc};
 use game::{AppId, Game, MOST_PLAYED_AT_ONCE, SteamLibrary};
+use jiff::Timestamp;
 use preferences::Preferences;
 use session::SetAside;
 
@@ -20,7 +20,7 @@ use crate::{
 /// refund it. A game with no drops left isn't left out: it's done.
 ///
 /// Public so a screen can say why a game waits.
-pub fn left_out(game: &Game, prefs: &Preferences, now: DateTime<Utc>) -> Option<LeftOut> {
+pub fn left_out(game: &Game, prefs: &Preferences, now: Timestamp) -> Option<LeftOut> {
     if prefs.is_skipped(game.app_id) {
         Some(LeftOut::Skipped)
     } else if !prefs.wants(game.app_id) {
@@ -55,7 +55,7 @@ pub fn farm_order(
     library: &SteamLibrary,
     prefs: &Preferences,
     set_aside: &[SetAside],
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Vec<AppId> {
     let aside = |g: &Game| {
         set_aside
@@ -98,7 +98,7 @@ pub(crate) fn plan(
     library: &SteamLibrary,
     prefs: &Preferences,
     set_aside: &[SetAside],
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Plan {
     let before_drops = prefs.hours_before_drops;
     let order = farm_order(library, prefs, set_aside, now);
@@ -122,7 +122,7 @@ pub(crate) fn plan(
 pub(crate) fn why_nothing(
     library: &SteamLibrary,
     prefs: &Preferences,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> NothingToFarm {
     if library.is_empty() {
         return NothingToFarm::NoGames;
@@ -168,8 +168,8 @@ pub(crate) fn why_nothing(
 pub(crate) fn first_refund_ends(
     library: &SteamLibrary,
     prefs: &Preferences,
-    now: DateTime<Utc>,
-) -> Option<DateTime<Utc>> {
+    now: Timestamp,
+) -> Option<Timestamp> {
     library
         .with_drops_left()
         .filter_map(|g| match left_out(g, prefs, now) {
@@ -181,13 +181,13 @@ pub(crate) fn first_refund_ends(
 
 #[cfg(test)]
 mod tests {
-    use chrono::{DateTime, TimeDelta};
     use game::CardDrops;
+    use jiff::{SignedDuration, Timestamp};
 
     use super::*;
 
-    fn now() -> DateTime<Utc> {
-        DateTime::from_timestamp(1_790_553_600, 0).unwrap()
+    fn now() -> Timestamp {
+        Timestamp::from_second(1_790_553_600).unwrap()
     }
 
     fn game(app_id: u32, hours: f64, remaining: u32) -> Game {
@@ -224,7 +224,7 @@ mod tests {
         SetAside {
             app_id: AppId(app_id),
             times,
-            since: DateTime::default(),
+            since: Timestamp::default(),
         }
     }
 
@@ -367,12 +367,12 @@ mod tests {
     #[test]
     fn a_game_steam_would_still_refund_waits_until_it_wouldnt() {
         let bought = Game {
-            bought_at: Some(now() - TimeDelta::days(3)),
+            bought_at: Some(now() - SignedDuration::from_hours(24 * 3)),
             ..game(1, 0.5, 2)
         };
         let lib = library(vec![bought.clone(), game(2, 5.0, 3)]);
         let prefs = Preferences::default();
-        let until = now() + TimeDelta::days(11);
+        let until = now() + SignedDuration::from_hours(24 * 11);
         assert_eq!(
             left_out(&bought, &prefs, now()),
             Some(LeftOut::Refundable { until })
@@ -458,7 +458,7 @@ mod tests {
             ..game(1, 5.0, 2)
         };
         let bought = Game {
-            bought_at: Some(now() - TimeDelta::days(13)),
+            bought_at: Some(now() - SignedDuration::from_hours(24 * 13)),
             ..game(2, 0.0, 3)
         };
         let prefs = Preferences {
@@ -481,7 +481,7 @@ mod tests {
             why_nothing(&library(vec![private, bought]), &prefs, now()),
             NothingToFarm::HeldBack {
                 private: true,
-                refundable_until: Some(now() + TimeDelta::days(1))
+                refundable_until: Some(now() + SignedDuration::from_hours(24))
             }
         );
         assert_eq!(

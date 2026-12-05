@@ -10,8 +10,8 @@ use card::{
     test_support::{card_asset, pounds, session_start, set_prices},
     value_left,
 };
-use chrono::{DateTime, TimeDelta, Utc};
 use game::{AppId, SteamLibrary, test_support::game};
+use jiff::{SignedDuration, Timestamp};
 use money::{Currency, Money};
 
 const HOLLOW_KNIGHT: u32 = 367_520;
@@ -22,8 +22,8 @@ const GOROGOA: u32 = 557_600;
 const HEAVY_RAIN: u32 = 960_910;
 
 /// 17:31, eight hours and seventeen minutes into the session.
-fn now() -> DateTime<Utc> {
-    session_start() + TimeDelta::minutes(8 * 60 + 17)
+fn now() -> Timestamp {
+    session_start() + SignedDuration::from_mins(8 * 60 + 17)
 }
 
 fn pence(minor: i64) -> Money {
@@ -35,14 +35,14 @@ fn pence(minor: i64) -> Money {
 /// Madeline, which wasn't listed then, can't be told. Nobody sells The
 /// Fruit.
 fn the_book() -> PriceBook {
-    let fresh = now() - TimeDelta::minutes(30);
+    let fresh = now() - SignedDuration::from_mins(30);
     let mut celeste = set_prices(
         CELESTE,
         &[("Badeline", 6)],
         &[],
-        session_start() + TimeDelta::minutes(7),
+        session_start() + SignedDuration::from_mins(7),
     );
-    celeste.retry_at = Some(now() + TimeDelta::hours(20));
+    celeste.retry_at = Some(now() + SignedDuration::from_hours(20));
     let sets: [SetPrices; 6] = [
         set_prices(
             HOLLOW_KNIGHT,

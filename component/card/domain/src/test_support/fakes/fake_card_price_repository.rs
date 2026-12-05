@@ -8,8 +8,8 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::{DateTime, TimeDelta, Utc};
 use game::AppId;
+use jiff::{SignedDuration, Timestamp};
 
 use crate::{
     CardKind, CardPriceRepository, Clock, Lookup, MarketPause, PriceBook, PricedCard, SetPrices,
@@ -43,7 +43,7 @@ pub struct FakeCardPriceRepository {
     wanted: Mutex<Vec<AppId>>,
     set_lookups: Mutex<Vec<SetLookup>>,
     /// Lookups Steam turned down, and when.
-    turned_down: Mutex<Vec<DateTime<Utc>>>,
+    turned_down: Mutex<Vec<Timestamp>>,
 }
 
 /// Takes one from `count`, unless it's at zero already. Rust 1.100
@@ -145,7 +145,7 @@ impl FakeCardPriceRepository {
     }
 
     /// When each lookup Steam turned down went.
-    pub fn turned_down(&self) -> Vec<DateTime<Utc>> {
+    pub fn turned_down(&self) -> Vec<Timestamp> {
         self.turned_down.lock().unwrap().clone()
     }
 
@@ -178,7 +178,7 @@ impl FakeCardPriceRepository {
             (p.step * 2).min(Duration::from_secs(60 * 60))
         });
         let p = MarketPause {
-            until: now + TimeDelta::from_std(step).unwrap_or_default(),
+            until: now + SignedDuration::try_from(step).unwrap_or_default(),
             step,
         };
         *pause = Some(p);

@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use game::AppId;
+use jiff::Timestamp;
 
 use crate::Mode;
 
@@ -11,7 +11,7 @@ use crate::Mode;
 pub struct Stretch {
     pub app_ids: Vec<AppId>,
     pub mode: Mode,
-    pub from: DateTime<Utc>,
+    pub from: Timestamp,
     /// `None` while it goes on.
-    pub to: Option<DateTime<Utc>>,
+    pub to: Option<Timestamp>,
 }

@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use game::AppId;
+use jiff::Timestamp;
 
 /// A game put behind the others after 10 hours without a drop: how often,
 /// and when last.
@@ -7,5 +7,5 @@ use game::AppId;
 pub struct SetAside {
     pub app_id: AppId,
     pub times: u8,
-    pub since: DateTime<Utc>,
+    pub since: Timestamp,
 }

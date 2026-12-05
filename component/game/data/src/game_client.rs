@@ -4,8 +4,8 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 use game::{AppId, CardDrops, Game, REFUND_WITHIN};
+use jiff::Timestamp;
 use steam_api::{SteamClient, badges::BadgeGame};
 
 use crate::badge_page::read_badge_page;
@@ -80,10 +80,7 @@ impl SteamGameClient {
     /// still refund at `now`: those made within [`REFUND_WITHIN`]. Which
     /// apps a purchase was for comes from Steam's product info on its
     /// package.
-    async fn bought_lately(
-        &self,
-        now: DateTime<Utc>,
-    ) -> anyhow::Result<HashMap<u32, DateTime<Utc>>> {
+    async fn bought_lately(&self, now: Timestamp) -> anyhow::Result<HashMap<u32, Timestamp>> {
         let lately: Vec<_> = self
             .steam
             .licences()
@@ -91,7 +88,7 @@ impl SteamGameClient {
             .into_iter()
             .filter(|l| l.is_purchase())
             .filter_map(|l| {
-                let at = DateTime::from_timestamp(i64::from(l.got_at), 0)?;
+                let at = Timestamp::from_second(i64::from(l.got_at)).ok()?;
                 (now - at < REFUND_WITHIN).then_some((l, at))
             })
             .collect();
@@ -112,7 +109,7 @@ impl SteamGameClient {
             }
         }
         let known = self.package_apps.lock().unwrap();
-        let mut bought: HashMap<u32, DateTime<Utc>> = HashMap::new();
+        let mut bought: HashMap<u32, Timestamp> = HashMap::new();
         for (l, at) in &lately {
             for &app in known.get(&l.package_id).into_iter().flatten() {
                 let last = bought.entry(app).or_insert(*at);
@@ -139,7 +136,7 @@ impl GameClient for SteamGameClient {
                 HashSet::new()
             }
         };
-        let bought = match self.bought_lately(Utc::now()).await {
+        let bought = match self.bought_lately(Timestamp::now()).await {
             Ok(bought) => bought,
             Err(e) => {
                 log("which games were bought lately", e);

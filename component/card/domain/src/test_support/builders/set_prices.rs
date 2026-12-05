@@ -1,6 +1,6 @@
 use crate::CardKind;
-use chrono::{DateTime, Utc};
 use game::AppId;
+use jiff::Timestamp;
 
 use crate::{
     SetPrices,
@@ -13,7 +13,7 @@ pub fn set_prices(
     app_id: u32,
     normal: &[(&str, i64)],
     foil: &[(&str, i64)],
-    at: DateTime<Utc>,
+    at: Timestamp,
 ) -> SetPrices {
     let cards = |cards: &[(&str, i64)], kind: CardKind| {
         cards

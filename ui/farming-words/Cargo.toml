@@ -18,4 +18,4 @@ workspace = true
 card.workspace = true
 farming.workspace = true
 update.workspace = true
-chrono.workspace = true
+jiff.workspace = true

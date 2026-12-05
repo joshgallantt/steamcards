@@ -1,8 +1,8 @@
 //! What the status line says: what the farmer is doing, in a word, and
 //! beside it why, or for how long.
 
-use chrono::{DateTime, Utc};
 use farming::{FarmingStatus, NothingToFarm, Status, Trouble};
+use jiff::Timestamp;
 
 use crate::{counting::minutes, event_words::SIGNED_OFF};
 
@@ -19,10 +19,10 @@ pub fn status(status: Status) -> &'static str {
 
 /// What the status says beside that word at `now`, if anything: why
 /// there's nothing to farm, how long farming waits, or what went wrong.
-pub fn note(s: &FarmingStatus, now: DateTime<Utc>) -> Option<String> {
+pub fn note(s: &FarmingStatus, now: Timestamp) -> Option<String> {
     let wait = s
         .next_look
-        .map(|at| minutes((at - now).to_std().unwrap_or_default()));
+        .map(|at| minutes((at - now).try_into().unwrap_or_default()));
     match s.status {
         Status::Farming => None,
         Status::Checking => Some("reading your badges…".into()),
@@ -66,14 +66,12 @@ fn nothing_to_farm(why: NothingToFarm) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeDelta;
+    use jiff::SignedDuration;
 
     use super::*;
 
-    fn now() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-09-29T09:14:00Z")
-            .unwrap()
-            .to_utc()
+    fn now() -> Timestamp {
+        "2026-09-29T09:14:00Z".parse::<Timestamp>().unwrap()
     }
 
     fn noted(status: Status, change: impl FnOnce(&mut FarmingStatus)) -> Option<String> {
@@ -133,13 +131,13 @@ mod tests {
         );
         assert_eq!(
             noted(Status::Blocked, |s| s.next_look =
-                Some(now() + TimeDelta::seconds(59)))
+                Some(now() + SignedDuration::from_secs(59)))
             .as_deref(),
             Some("carrying on in a minute…")
         );
         assert_eq!(
             noted(Status::Blocked, |s| s.next_look =
-                Some(now() + TimeDelta::minutes(5)))
+                Some(now() + SignedDuration::from_mins(5)))
             .as_deref(),
             Some("carrying on in 5 minutes…")
         );
@@ -147,7 +145,7 @@ mod tests {
 
     #[test]
     fn an_error_says_what_went_wrong() {
-        let error = |trouble, again: Option<TimeDelta>| {
+        let error = |trouble, again: Option<SignedDuration>| {
             noted(Status::Error, |s| {
                 s.trouble = Some(trouble);
                 s.next_look = again.map(|wait| now() + wait);
@@ -157,19 +155,19 @@ mod tests {
         assert_eq!(
             error(
                 Trouble::BadgesUnread("steamcommunity.com didn't answer".into()),
-                Some(TimeDelta::minutes(5))
+                Some(SignedDuration::from_mins(5))
             ),
             "couldn't read your badges — trying again in 5 minutes"
         );
         assert_eq!(
             error(
                 Trouble::Lost("the connection to Steam dropped".into()),
-                Some(TimeDelta::minutes(1))
+                Some(SignedDuration::from_mins(1))
             ),
             "the connection to Steam dropped"
         );
         assert_eq!(
-            error(Trouble::SignedOff, Some(TimeDelta::minutes(1))),
+            error(Trouble::SignedOff, Some(SignedDuration::from_mins(1))),
             "Steam signed this session off"
         );
         assert_eq!(

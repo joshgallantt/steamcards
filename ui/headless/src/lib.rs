@@ -54,7 +54,7 @@ pub async fn run(
     drop(keep_up_to_date.call(token.clone(), found_tx));
     let announcer = tokio::spawn(async move {
         while let Some(f) = found.recv().await {
-            let ts = chrono::Local::now().format("%H:%M:%S");
+            let ts = jiff::ZonedDateTime::now().strftime("%H:%M:%S");
             println!("{ts} {}", farming_words::update(&f));
         }
     });
@@ -78,7 +78,7 @@ pub async fn run(
 type Said = (String, Vec<String>, String);
 
 fn print_update(update: &FarmingUpdate, last: &mut Option<Said>) {
-    let ts = chrono::Local::now().format("%H:%M:%S");
+    let ts = jiff::ZonedDateTime::now().strftime("%H:%M:%S");
     match update {
         FarmingUpdate::Status(s) => {
             let said = said(s);
@@ -112,6 +112,6 @@ fn said(s: &FarmingStatus) -> Said {
                 .map_or_else(|| format!("app {id}"), |g| g.name.clone())
         })
         .collect();
-    let note = farming_words::note(s, chrono::Utc::now()).unwrap_or_default();
+    let note = farming_words::note(s, jiff::Timestamp::now()).unwrap_or_default();
     (farming_words::status(s.status).to_owned(), playing, note)
 }

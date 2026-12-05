@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 /// Why a game with cards still to drop isn't farmed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,5 +16,5 @@ pub enum LeftOut {
     /// Steam would still refund it, and such games are left out, so farming
     /// doesn't cost the refund: until Steam stops refunding it, `until`, or
     /// it has been played 2 hours.
-    Refundable { until: DateTime<Utc> },
+    Refundable { until: Timestamp },
 }

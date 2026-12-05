@@ -23,9 +23,9 @@ use card::{
         StubGetCardPricesUseCase, pounds, set_prices,
     },
 };
-use chrono::{DateTime, FixedOffset, Offset, TimeZone, Utc};
 use farming::{FarmingStatus, NothingToFarm, Status, test_support::SpyFarmCardsUseCase};
 use game::{AppId, CardDrops, Game, SteamLibrary, test_support::SpyGetLibraryUseCase};
+use jiff::{Timestamp, tz::TimeZone};
 use preferences::{
     DefaultGetPreferencesUseCase, DefaultSetAppearOnlineUseCase, DefaultSetAutoUpdateUseCase,
     DefaultSetGameTierUseCase, DefaultSetHoursBeforeDropsUseCase, DefaultSetOnlyPriorityUseCase,
@@ -51,12 +51,15 @@ use crate::{
 
 /// The previews' clock: a fixed time, shown in UTC, so every screen is the
 /// same on any machine, on any day.
-fn now() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 9, 29, 14, 5, 0).unwrap()
+fn now() -> Timestamp {
+    jiff::civil::datetime(2026, 9, 29, 14, 5, 0, 0)
+        .to_zoned_datetime(TimeZone::UTC)
+        .unwrap()
+        .timestamp()
 }
 
-fn utc() -> FixedOffset {
-    Utc.fix()
+fn utc() -> TimeZone {
+    TimeZone::UTC
 }
 
 const CLOCK: Clock = Clock { now, zone: utc };
@@ -129,8 +132,11 @@ fn card(name: &str, owned: u32) -> Card {
     }
 }
 
-fn at(h: u32, m: u32) -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 9, 29, h, m, 0).unwrap()
+fn at(h: i8, m: i8) -> Timestamp {
+    jiff::civil::datetime(2026, 9, 29, h, m, 0, 0)
+        .to_zoned_datetime(TimeZone::UTC)
+        .unwrap()
+        .timestamp()
 }
 
 /// What the market says the cards are worth: every set but Baldur's Gate 3's,
@@ -329,7 +335,7 @@ fn farming_portal() -> FarmingStatus {
         playing: vec![AppId(620)],
         mode: Some(Mode::Cards),
         blocked_by: None,
-        next_look: Some(now() + chrono::Duration::minutes(12)),
+        next_look: Some(now() + jiff::SignedDuration::from_mins(12)),
         session: session(),
         ..Default::default()
     }
@@ -473,7 +479,7 @@ async fn previews() {
     b.status = Some(FarmingStatus {
         playing: vec![AppId(413_150), AppId(1_086_940), AppId(292_030)],
         mode: Some(Mode::Hours),
-        next_look: Some(now() + chrono::Duration::minutes(54)),
+        next_look: Some(now() + jiff::SignedDuration::from_mins(54)),
         ..farming_portal()
     });
     b.selected = Some(AppId(1_086_940));
@@ -500,7 +506,7 @@ async fn previews() {
         status: Status::Blocked,
         playing: Vec::new(),
         mode: None,
-        next_look: Some(now() + chrono::Duration::seconds(60)),
+        next_look: Some(now() + jiff::SignedDuration::from_secs(60)),
         ..farming_portal()
     });
     let text = show(
@@ -516,7 +522,7 @@ async fn previews() {
         order: Vec::new(),
         playing: Vec::new(),
         mode: None,
-        next_look: Some(now() + chrono::Duration::hours(8)),
+        next_look: Some(now() + jiff::SignedDuration::from_hours(8)),
         nothing_to_farm: Some(NothingToFarm::AllDropped),
         ..farming_portal()
     });
@@ -554,7 +560,7 @@ async fn previews() {
         for g in &mut games {
             match g.app_id.0 {
                 292_030 => g.private = true,
-                1_086_940 => g.bought_at = Some(now() - chrono::Duration::days(2)),
+                1_086_940 => g.bought_at = Some(now() - jiff::SignedDuration::from_hours(24 * 2)),
                 _ => {}
             }
         }
@@ -775,7 +781,7 @@ async fn nothing_is_cut_off_at_any_size() {
         status: Status::Blocked,
         playing: Vec::new(),
         mode: None,
-        next_look: Some(now() + chrono::Duration::minutes(5)),
+        next_look: Some(now() + jiff::SignedDuration::from_mins(5)),
         ..farming_portal()
     });
     states.push(("waiting to carry on", grace));
@@ -976,13 +982,13 @@ fn showcase_prices() -> PriceBook {
 
 fn showcase_session() -> Session {
     let named = |name: &str| DropCard::NameOnly { name: name.into() };
-    let drop = |(h, m): (u32, u32), app_id: u32, card: DropCard, copy: Option<u32>| Drop {
+    let drop = |(h, m): (i8, i8), app_id: u32, card: DropCard, copy: Option<u32>| Drop {
         at: at(h, m),
         app_id: AppId(app_id),
         card,
         copy,
     };
-    let stretch = |app_id: u32, from: (u32, u32), to: Option<(u32, u32)>| Stretch {
+    let stretch = |app_id: u32, from: (i8, i8), to: Option<(i8, i8)>| Stretch {
         app_ids: vec![AppId(app_id)],
         mode: Mode::Cards,
         from: at(from.0, from.1),
@@ -1102,7 +1108,7 @@ fn showcase_app() -> App {
         order,
         playing: vec![AppId(960_910)],
         mode: Some(Mode::Cards),
-        next_look: Some(now() + chrono::Duration::minutes(4)),
+        next_look: Some(now() + jiff::SignedDuration::from_mins(4)),
         session: showcase_session(),
         ..Default::default()
     });

@@ -22,7 +22,7 @@ pub(crate) fn line(event: &PriceEvent, library: &SteamLibrary) -> (EventKind, St
                 n => format!("all {n} games"),
             };
             let next = next_round.map_or_else(String::new, |next| {
-                let wait = (next - *at).to_std().unwrap_or_default();
+                let wait = Duration::try_from(next - *at).unwrap_or_default();
                 format!("; the next round is in {}", in_words(wait))
             });
             (
@@ -96,17 +96,15 @@ fn in_words(d: Duration) -> String {
 #[cfg(test)]
 mod tests {
     use card::MarketPause;
-    use chrono::{DateTime, TimeDelta, Utc};
     use game::{AppId, test_support::game};
+    use jiff::{SignedDuration, Timestamp};
 
     use super::*;
 
     const MINUTE: Duration = Duration::from_secs(60);
 
-    fn at() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-09-29T09:14:00Z")
-            .unwrap()
-            .to_utc()
+    fn at() -> Timestamp {
+        "2026-09-29T09:14:00Z".parse::<Timestamp>().unwrap()
     }
 
     fn said(event: PriceEvent) -> (EventKind, String) {
@@ -117,7 +115,7 @@ mod tests {
 
     #[test]
     fn a_round_of_pricing_says_how_many_games_and_when_the_next_is() {
-        let in_6h = Some(at() + TimeDelta::hours(6));
+        let in_6h = Some(at() + SignedDuration::from_hours(6));
         assert_eq!(
             said(PriceEvent::AllPriced {
                 games: 3,

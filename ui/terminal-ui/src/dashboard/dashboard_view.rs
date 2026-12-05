@@ -13,8 +13,8 @@
 use std::time::Duration;
 
 use card::CardKind;
-use chrono::{DateTime, Utc};
 use farming::{LeftOut, Status};
+use jiff::Timestamp;
 use preferences::Tier;
 use ratatui::{
     Frame,
@@ -174,8 +174,10 @@ fn hours_needed(n: u8) -> String {
 }
 
 /// "on 12 October": the day `at` falls on, where the user is.
-fn on_day(at: DateTime<Utc>, cx: &Ctx<'_>) -> String {
-    at.with_timezone(&cx.zone).format("on %-d %B").to_string()
+fn on_day(at: Timestamp, cx: &Ctx<'_>) -> String {
+    at.to_zoned_datetime(cx.zone.clone())
+        .strftime("on %-d %B")
+        .to_string()
 }
 
 /// "1,234".
@@ -192,8 +194,8 @@ fn thousands(n: u64) -> String {
 }
 
 /// "in 12m", "in 1h 5m", "now".
-fn countdown(at: DateTime<Utc>, now: DateTime<Utc>) -> String {
-    let secs = (at - now).num_seconds();
+fn countdown(at: Timestamp, now: Timestamp) -> String {
+    let secs = (at - now).as_secs();
     if secs <= 30 {
         "now".to_owned()
     } else {
@@ -857,7 +859,10 @@ fn session_row(
     card_w: usize,
     price_w: usize,
 ) -> Line<'static> {
-    let time = c.at.with_timezone(&cx.zone).format("%H:%M").to_string();
+    let time =
+        c.at.to_zoned_datetime(cx.zone.clone())
+            .strftime("%H:%M")
+            .to_string();
     let mut s = vec![
         dim(fit(&time, 6)),
         Span::raw(fit(&shorten(&c.game, game_w.saturating_sub(2)), game_w)),
@@ -1178,9 +1183,9 @@ pub(crate) fn log_line(e: &LogEntry, fade: bool, w: usize) -> Line<'static> {
         _ => theme::plain(),
     };
     let time = if fade {
-        e.at.format("%H:%M")
+        e.at.strftime("%H:%M")
     } else {
-        e.at.format("%H:%M:%S")
+        e.at.strftime("%H:%M:%S")
     };
     let time = format!(" {time}  ");
     let room = w.saturating_sub(time.chars().count() + icon.chars().count() + 1);
@@ -1252,14 +1257,14 @@ mod tests {
 
     #[test]
     fn countdowns_round_up_to_the_minute() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         assert_eq!(countdown(now, now), "now");
         assert_eq!(
-            countdown(now + chrono::Duration::minutes(12), now),
+            countdown(now + jiff::SignedDuration::from_mins(12), now),
             "in 12m"
         );
         assert_eq!(
-            countdown(now + chrono::Duration::minutes(65), now),
+            countdown(now + jiff::SignedDuration::from_mins(65), now),
             "in 1h 5m"
         );
     }

@@ -10,16 +10,7 @@
 # unmaintained, which won't get a fix when it needs one. To accept one for
 # now, add its id to `ignore`, with the reason.
 [advisories]
-ignore = [
-    # chrono was declared unmaintained in September 2026, and every version
-    # is affected, so there's nothing to upgrade to. No vulnerability is
-    # known in it. It's the time type all through steamcards, and in the
-    # files it saves, so the fix is a move to `jiff` or `time`, which the
-    # advisory recommends: a change of its own. Take this entry out when
-    # that's done. Until then, a new chrono advisory is urgent, because
-    # nobody upstream will fix it.
-    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained, with no fixed version; no known vulnerability; moving to jiff or time is a change of its own" },
-]
+ignore = []
 # A version its author has pulled (yanked) fails the check too: authors pull
 # a release when it's broken, or when it was published by someone who
 # shouldn't have. The version pinned in Cargo.lock would otherwise carry on.

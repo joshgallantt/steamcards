@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
 use config_file::{ConfigFile, CredentialStore, Credentials};
 use debug_log::DebugLog;
 use game::{AppId, CardDrops, Game, GameRepository};
 use game_data::{DefaultGameRepository, SteamGameClient};
+use jiff::Timestamp;
 use steam_api::{
     SteamClient,
     test_support::{ACCOUNT, FakeSteam, STEAM_ID, bought, redeemed, token},
@@ -140,11 +140,11 @@ async fn the_badges_are_the_library() {
 
 /// `days` days ago, in seconds since 1970.
 fn days_ago(days: i64) -> u32 {
-    u32::try_from(Utc::now().timestamp() - days * 24 * 60 * 60).unwrap()
+    u32::try_from(Timestamp::now().as_second() - days * 24 * 60 * 60).unwrap()
 }
 
-fn at(seconds: u32) -> Option<DateTime<Utc>> {
-    DateTime::from_timestamp(i64::from(seconds), 0)
+fn at(seconds: u32) -> Option<Timestamp> {
+    Timestamp::from_second(i64::from(seconds)).ok()
 }
 
 #[tokio::test]

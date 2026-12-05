@@ -13,11 +13,11 @@ use card::{
     AssetId, CardAsset, IdentifyCardsUseCase, LookAtCardsUseCase, LookAtFoilsUseCase,
     ObserveNewItemsUseCase,
 };
-use chrono::Utc;
 use game::{
     AppId, Game, GameError, GetLibraryUseCase, ObservePlayingUseCase, PlayGamesUseCase, Playing,
     StandByUseCase, SteamLibrary, StopPlayingUseCase,
 };
+use jiff::{SignedDuration, Timestamp};
 use preferences::{GetPreferencesUseCase, Preferences};
 use session::{DropCard, Found, KeptSession, Mode, SessionKeeper};
 use tokio::{sync::mpsc, time::Instant};
@@ -106,7 +106,7 @@ impl Run {
     /// its first, while the badges are read, carries the session on.
     fn carry_on(&self, r: &Reporter, prefs: &Preferences) {
         let kept = self.kept();
-        let order = farm_order(&kept.library, prefs, &kept.set_aside, Utc::now());
+        let order = farm_order(&kept.library, prefs, &kept.set_aside, Timestamp::now());
         r.remember(|s| {
             s.library = kept.library.clone();
             s.sets = kept.sets.clone();
@@ -163,7 +163,7 @@ impl Farmer {
     ) {
         let r = Reporter::new(updates);
         let run = Run {
-            kept: self.sessions.current(Utc::now()),
+            kept: self.sessions.current(Timestamp::now()),
         };
         run.carry_on(&r, &self.get_preferences.call());
         self.run(&run, &r, &token).await;
@@ -183,7 +183,7 @@ impl Farmer {
             match read {
                 Ok(Ok(fresh)) => {
                     let prefs = self.get_preferences.call();
-                    let now = Utc::now();
+                    let now = Timestamp::now();
                     let found = run.kept().take(
                         fresh,
                         |library, aside| farm_order(library, &prefs, aside, now),
@@ -221,7 +221,7 @@ impl Farmer {
             let prefs = self.get_preferences.call();
             let planned = {
                 let kept = run.kept();
-                plan(&kept.library, &prefs, &kept.set_aside, Utc::now())
+                plan(&kept.library, &prefs, &kept.set_aside, Timestamp::now())
             };
             let outcome = match planned {
                 Plan::Cards(app_id) => self.farm_cards(app_id, run, r, token).await,
@@ -264,9 +264,9 @@ impl Farmer {
         let Some(game) = run.kept().library.game(app_id).cloned() else {
             return Outcome::Again;
         };
-        let stretch = run.kept().start(&[app_id], Mode::Cards, Utc::now());
+        let stretch = run.kept().start(&[app_id], Mode::Cards, Timestamp::now());
         let outcome = self.farm_alone(game, prefs, run, r, token).await;
-        run.kept().stop(stretch, Utc::now());
+        run.kept().stop(stretch, Timestamp::now());
         outcome
     }
 
@@ -336,7 +336,7 @@ impl Farmer {
                     if latest == prefs {
                         continue;
                     }
-                    let now = Utc::now();
+                    let now = Timestamp::now();
                     let planned = {
                         let kept = run.kept();
                         plan(&kept.library, &latest, &kept.set_aside, now)
@@ -372,7 +372,7 @@ impl Farmer {
             };
             match looked {
                 Ok(Ok(fresh)) => {
-                    let looked = run.kept().update(fresh, Utc::now());
+                    let looked = run.kept().update(fresh, Timestamp::now());
                     game = looked.game;
                     match looked.found {
                         Some(found) => {
@@ -405,7 +405,7 @@ impl Farmer {
             }
 
             if last_drop.elapsed() >= GIVE_UP_AFTER {
-                let times = run.kept().set_aside(app_id, Utc::now());
+                let times = run.kept().set_aside(app_id, Timestamp::now());
                 r.event(FarmingEvent::Stalled {
                     game: game.name,
                     after: GIVE_UP_AFTER,
@@ -455,9 +455,9 @@ impl Farmer {
             Ok(Playing::Elsewhere(by)) => return Outcome::Elsewhere(Elsewhere::Playing(by)),
             Err(e) => return Outcome::Lost(e.to_string()),
         }
-        let stretch = run.kept().start(&app_ids, Mode::Hours, Utc::now());
+        let stretch = run.kept().start(&app_ids, Mode::Hours, Timestamp::now());
         let outcome = self.build(&app_ids, prefs, run, r, token).await;
-        run.kept().stop(stretch, Utc::now());
+        run.kept().stop(stretch, Timestamp::now());
         outcome
     }
 
@@ -525,7 +525,7 @@ impl Farmer {
             if latest != prefs {
                 let planned = {
                     let kept = run.kept();
-                    plan(&kept.library, &latest, &kept.set_aside, Utc::now())
+                    plan(&kept.library, &latest, &kept.set_aside, Timestamp::now())
                 };
                 if planned != Plan::Hours(app_ids.to_vec()) {
                     r.event(FarmingEvent::ChoicesChanged);
@@ -547,11 +547,11 @@ impl Farmer {
     async fn rest(&self, run: &Run, r: &Reporter, token: &CancellationToken) -> Outcome {
         self.stop_playing.call().await;
         let prefs = self.get_preferences.call();
-        let now = Utc::now();
+        let now = Timestamp::now();
         let (until, status) = {
             let kept = run.kept();
             let wait = first_refund_ends(&kept.library, &prefs, now)
-                .and_then(|ends| (ends - now).to_std().ok())
+                .and_then(|ends| Duration::try_from(ends - now).ok())
                 .map_or(IDLE_LOOK, |left| left.min(IDLE_LOOK));
             let until = Instant::now() + wait;
             let status = FarmingStatus {
@@ -671,7 +671,7 @@ impl Farmer {
                 status: Status::Blocked,
                 library: kept.library.clone(),
                 sets: kept.sets.clone(),
-                order: farm_order(&kept.library, &prefs, &kept.set_aside, Utc::now()),
+                order: farm_order(&kept.library, &prefs, &kept.set_aside, Timestamp::now()),
                 blocked_by: by,
                 next_look: until.map(when),
                 session: kept.session.clone(),
@@ -700,7 +700,7 @@ impl Farmer {
         }
         let (events, ask) = {
             let mut kept = run.kept();
-            let now = Utc::now();
+            let now = Timestamp::now();
             kept.first_forecast(
                 |library, aside| farm_order(library, prefs, aside, now),
                 prefs.hours_before_drops,
@@ -729,7 +729,7 @@ impl Farmer {
             };
             let why = match looked {
                 Ok(Ok(fresh)) => {
-                    let looked = run.kept().update(fresh, Utc::now());
+                    let looked = run.kept().update(fresh, Timestamp::now());
                     if let Some(more) = &looked.found {
                         r.event(dropped_for(&looked.game, more.count()));
                     }
@@ -877,7 +877,7 @@ impl Farmer {
                 status: Status::Farming,
                 library: kept.library.clone(),
                 sets: kept.sets.clone(),
-                order: farm_order(&kept.library, prefs, &kept.set_aside, Utc::now()),
+                order: farm_order(&kept.library, prefs, &kept.set_aside, Timestamp::now()),
                 playing: playing.to_vec(),
                 mode: Some(mode),
                 blocked_by: None,
@@ -953,9 +953,9 @@ fn until_ready(library: &SteamLibrary, app_ids: &[AppId], before_drops: u8) -> D
 }
 
 /// A tokio instant as a time on the clock, for the screen.
-fn when(at: Instant) -> chrono::DateTime<Utc> {
+fn when(at: Instant) -> Timestamp {
     let left = at.saturating_duration_since(Instant::now());
-    Utc::now() + chrono::Duration::from_std(left).unwrap_or_default()
+    Timestamp::now() + SignedDuration::try_from(left).unwrap_or_default()
 }
 
 /// Cards that dropped for `game`, `count` at once: its drops count them.

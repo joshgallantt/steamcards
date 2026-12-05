@@ -59,7 +59,7 @@ impl DebugLog {
     pub fn line(&self, msg: &str) {
         let Some(sink) = &self.sink else { return };
         if let Ok(mut out) = sink.lock() {
-            let ts = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f");
+            let ts = jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S%.3f");
             let _ = writeln!(out, "{} {ts} {msg}", self.tag);
         }
     }

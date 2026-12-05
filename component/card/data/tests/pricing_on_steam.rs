@@ -298,7 +298,7 @@ async fn steams_pause_is_kept_across_a_restart() {
     };
     assert_eq!(pause.step, Duration::from_secs(20 * 60));
     let kept = &on_disk(&disk.config)["market"]["pause"];
-    assert_eq!(kept["until"], pause.until.timestamp());
+    assert_eq!(kept["until"], pause.until.as_second());
     assert_eq!(kept["step"], 20 * 60);
 
     // steamcards starts again.
@@ -310,7 +310,7 @@ async fn steams_pause_is_kept_across_a_restart() {
     else {
         panic!("still paused");
     };
-    assert_eq!(still.until.timestamp(), pause.until.timestamp());
+    assert_eq!(still.until.as_second(), pause.until.as_second());
     assert_eq!(
         site.received_requests().await.unwrap().len(),
         1,
@@ -354,9 +354,9 @@ async fn prices_are_kept_for_a_week_across_restarts() {
     let site = MockServer::start().await;
     let disk = Disk::new("cache");
     let (market, _) = disk.market(&steam, &site);
-    let now = chrono::Utc::now();
+    let now = jiff::Timestamp::now();
     let set = |app_id: u32, days_old: i64| {
-        let at = now - chrono::TimeDelta::days(days_old);
+        let at = now - jiff::SignedDuration::from_hours(24 * days_old);
         SetPrices {
             app_id: AppId(app_id),
             normal: vec![card::PricedCard {

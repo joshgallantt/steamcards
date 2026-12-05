@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use crate::KeptSession;
 
@@ -15,7 +15,7 @@ pub struct SessionKeeper {
 
 impl SessionKeeper {
     /// The session going on, or a new one starting `now`.
-    pub fn current(&self, now: DateTime<Utc>) -> Arc<Mutex<KeptSession>> {
+    pub fn current(&self, now: Timestamp) -> Arc<Mutex<KeptSession>> {
         self.current
             .lock()
             .unwrap()

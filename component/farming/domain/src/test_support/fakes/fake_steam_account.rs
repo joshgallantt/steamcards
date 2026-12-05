@@ -6,10 +6,10 @@ use std::{
 
 use async_trait::async_trait;
 use card::{AssetId, Card, CardAsset, CardKind, CardRepository, CardSet, GameCards, NewItem};
-use chrono::{DateTime, Utc};
 use game::{
     AppId, CardDrops, Game, GameRepository, Playing, PlayingRepository, PlayingSignal, SteamLibrary,
 };
+use jiff::Timestamp;
 use tokio::{sync::mpsc, time::Instant};
 
 /// A game's card drops, as the stand-in plays them out.
@@ -230,7 +230,7 @@ impl FakeSteamAccount {
 
     /// The account bought a game `at`, so lately that Steam may still refund
     /// it.
-    pub fn bought(&self, app_id: u32, at: DateTime<Utc>) {
+    pub fn bought(&self, app_id: u32, at: Timestamp) {
         if let Some(f) = self.state.lock().unwrap().games.get_mut(&AppId(app_id)) {
             f.game.bought_at = Some(at);
         }

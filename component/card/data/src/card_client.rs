@@ -6,8 +6,8 @@ use std::{
 use anyhow::anyhow;
 use async_trait::async_trait;
 use card::{AssetId, Card, CardAsset, CardKind, CardSet, GameCards, NewItem};
-use chrono::DateTime;
 use game::{AppId, CardDrops, Game};
+use jiff::Timestamp;
 use steam_api::{
     SteamClient,
     badges::{BadgeGame, SetCard},
@@ -195,6 +195,6 @@ fn new_item(item: &UnseenItem) -> NewItem {
         app_id: item.source_app_id.map(AppId),
         gained_at: item
             .gained_at
-            .and_then(|at| DateTime::from_timestamp(i64::from(at), 0)),
+            .and_then(|at| Timestamp::from_second(i64::from(at)).ok()),
     }
 }

@@ -21,7 +21,7 @@ account.workspace = true
 money.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 

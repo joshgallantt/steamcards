@@ -26,8 +26,8 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
 use game::{AppId, MOST_PLAYED_AT_ONCE, SteamLibrary};
+use jiff::Timestamp;
 
 use crate::{
     Drop, Mode, Session, Stretch,
@@ -52,7 +52,7 @@ pub struct Forecast {
     /// When each game's last card should drop, by app ID, counted from now,
     /// in the order they're farmed.
     pub per_game: Vec<(AppId, Duration)>,
-    pub made_at: DateTime<Utc>,
+    pub made_at: Timestamp,
 }
 
 impl Forecast {
@@ -65,7 +65,7 @@ impl Forecast {
         library: &SteamLibrary,
         order: &[AppId],
         before_drops: u8,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Forecast {
         let alone: Vec<&Stretch> = session
             .stretches
@@ -152,14 +152,14 @@ impl Forecast {
 }
 
 /// Whether a drop came while its game was farmed alone in `s`.
-fn during(d: &Drop, s: &Stretch, now: DateTime<Utc>) -> bool {
+fn during(d: &Drop, s: &Stretch, now: Timestamp) -> bool {
     s.app_ids.contains(&d.app_id) && s.from <= d.at && d.at <= s.to.unwrap_or(now)
 }
 
 /// Hours `s` has lasted, up to `now` if it goes on.
-fn hours(s: &Stretch, now: DateTime<Utc>) -> f64 {
+fn hours(s: &Stretch, now: Timestamp) -> f64 {
     let lasted = s.to.unwrap_or(now) - s.from;
-    (lasted.num_milliseconds() as f64 / 3_600_000.0).max(0.0)
+    (lasted.as_millis() as f64 / 3_600_000.0).max(0.0)
 }
 
 /// `hours` as a duration.
@@ -169,15 +169,17 @@ fn span(hours: f64) -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
     use game::{CardDrops, Game};
 
     use super::*;
     use crate::DropCard;
 
-    fn at(hours: f64) -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 9, 29, 9, 0, 0).unwrap()
-            + chrono::Duration::milliseconds((hours * 3_600_000.0) as i64)
+    fn at(hours: f64) -> Timestamp {
+        jiff::civil::datetime(2026, 9, 29, 9, 0, 0, 0)
+            .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+            .unwrap()
+            .timestamp()
+            + jiff::SignedDuration::from_millis((hours * 3_600_000.0) as i64)
     }
 
     fn game(app_id: u32, hours: f64, remaining: u32) -> Game {
