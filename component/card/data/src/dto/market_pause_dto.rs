@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use card::MarketPause;
-use chrono::DateTime;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// Steam's pause on market requests, as kept, to the second.
@@ -16,14 +16,14 @@ pub(crate) struct MarketPauseDto {
 impl MarketPauseDto {
     pub(crate) fn new(pause: MarketPause) -> Self {
         Self {
-            until: pause.until.timestamp(),
+            until: pause.until.as_second(),
             step: pause.step.as_secs(),
         }
     }
 
     pub(crate) fn into_domain(self) -> MarketPause {
         MarketPause {
-            until: DateTime::from_timestamp(self.until, 0).unwrap_or_default(),
+            until: Timestamp::from_second(self.until).unwrap_or_default(),
             step: Duration::from_secs(self.step),
         }
     }

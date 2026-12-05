@@ -19,8 +19,8 @@ use std::{
 };
 
 use card::{CardAsset, CardKind, CardSet, CardSets, GameCards, NewItem};
-use chrono::{DateTime, Utc};
 use game::{AppId, Game, SteamLibrary};
+use jiff::Timestamp;
 
 use crate::{Drop, DropCard, Finished, Forecast, Found, Looked, Mode, Session, SetAside, Stretch};
 
@@ -53,7 +53,7 @@ pub struct KeptSession {
 }
 
 impl KeptSession {
-    pub fn new(now: DateTime<Utc>) -> Self {
+    pub fn new(now: Timestamp) -> Self {
         Self {
             session: Session {
                 started_at: now,
@@ -78,7 +78,7 @@ impl KeptSession {
         &mut self,
         fresh: SteamLibrary,
         order: impl Fn(&SteamLibrary, &[SetAside]) -> Vec<AppId>,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Vec<Found> {
         let mut games = Vec::with_capacity(fresh.games().len());
         let mut found = Vec::new();
@@ -109,7 +109,7 @@ impl KeptSession {
     /// behind, cards never undropping: it's left out, its counts and all.
     /// A card page doesn't say whether the game is private, or when it was
     /// bought: the library's word on that stands.
-    pub fn update(&mut self, looked: GameCards, now: DateTime<Utc>) -> Looked {
+    pub fn update(&mut self, looked: GameCards, now: Timestamp) -> Looked {
         let GameCards {
             game: mut fresh,
             set,
@@ -159,7 +159,7 @@ impl KeptSession {
 
     /// Records a drop for each card `game`'s drops left went down by since
     /// the farmer last saw it, each still being found out.
-    fn record(&mut self, game: &Game, after: Option<CardSet>, now: DateTime<Utc>) -> Option<Found> {
+    fn record(&mut self, game: &Game, after: Option<CardSet>, now: Timestamp) -> Option<Found> {
         let known = self.library.game(game.app_id)?;
         let count = known.drops.remaining.saturating_sub(game.drops.remaining) as usize;
         if count == 0 {
@@ -216,7 +216,7 @@ impl KeptSession {
 
     /// Starts a stretch of playing these games, this way, from `now`: where
     /// it is, to stop it by.
-    pub fn start(&mut self, app_ids: &[AppId], mode: Mode, now: DateTime<Utc>) -> usize {
+    pub fn start(&mut self, app_ids: &[AppId], mode: Mode, now: Timestamp) -> usize {
         self.session.stretches.push(Stretch {
             app_ids: app_ids.to_vec(),
             mode,
@@ -227,14 +227,14 @@ impl KeptSession {
     }
 
     /// Ends a stretch, if it goes on.
-    pub fn stop(&mut self, stretch: usize, now: DateTime<Utc>) {
+    pub fn stop(&mut self, stretch: usize, now: Timestamp) {
         if let Some(s) = self.session.stretches.get_mut(stretch) {
             s.to.get_or_insert(now);
         }
     }
 
     /// Puts a game behind the others once more: how often it has been.
-    pub fn set_aside(&mut self, app_id: AppId, now: DateTime<Utc>) -> u8 {
+    pub fn set_aside(&mut self, app_id: AppId, now: Timestamp) -> u8 {
         match self.set_aside.iter_mut().find(|s| s.app_id == app_id) {
             Some(s) => {
                 s.times = s.times.saturating_add(1);
@@ -256,9 +256,9 @@ impl KeptSession {
     /// One Steam says arrived before the session began isn't one of its
     /// drops (research §2.2).
     pub fn keep_announced(&mut self, items: Vec<NewItem>) {
-        let began = self.session.started_at.timestamp();
+        let began = self.session.started_at.as_second();
         for item in items {
-            let earlier = item.gained_at.is_some_and(|at| at.timestamp() < began);
+            let earlier = item.gained_at.is_some_and(|at| at.as_second() < began);
             let known = self.announced.iter().any(|i| i.asset_id == item.asset_id)
                 || self.session.drops.iter().any(
                     |d| matches!(&d.card, DropCard::Identified(a) if a.asset_id == item.asset_id),
@@ -473,7 +473,7 @@ impl KeptSession {
         &mut self,
         order: impl Fn(&SteamLibrary, &[SetAside]) -> Vec<AppId>,
         before_drops: u8,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) {
         if self.session.first_forecast.is_some() {
             return;
@@ -558,8 +558,8 @@ mod tests {
 
     const HEAVY_RAIN: AppId = AppId(960_910);
 
-    fn at() -> DateTime<Utc> {
-        DateTime::default()
+    fn at() -> Timestamp {
+        Timestamp::default()
     }
 
     fn card(name: &str, owned: u32) -> Card {
@@ -999,12 +999,12 @@ mod tests {
 
     #[test]
     fn an_item_from_before_the_session_is_none_of_its_drops() {
-        let started = DateTime::from_timestamp(1_790_700_000, 0).unwrap();
+        let started = Timestamp::from_second(1_790_700_000).unwrap();
         let mut kept = KeptSession::new(started);
         let item = |asset_id, gained: i64| NewItem {
             asset_id: AssetId(asset_id),
             app_id: Some(AppId(10)),
-            gained_at: DateTime::from_timestamp(gained, 0),
+            gained_at: Timestamp::from_second(gained).ok(),
         };
 
         kept.keep_announced(vec![item(1, 1_790_600_000), item(2, 1_790_700_000)]);

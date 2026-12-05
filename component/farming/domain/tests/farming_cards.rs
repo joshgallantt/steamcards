@@ -6,7 +6,6 @@
 
 use std::{any::type_name_of_val, sync::Arc, time::Duration};
 
-use chrono::{TimeDelta, Utc};
 use farming::{
     DefaultFarmCardsUseCase, FarmCardsUseCase,
     FarmingEvent::{
@@ -17,6 +16,7 @@ use farming::{
     test_support::{FakeSteamAccount, farming_over},
 };
 use game::AppId;
+use jiff::{SignedDuration, Timestamp};
 use preferences::{Preferences, test_support::StubGetPreferencesUseCase};
 use session::Mode;
 use tokio::{sync::mpsc, time::Instant};
@@ -343,12 +343,13 @@ async fn a_private_game_is_left_out_unless_the_user_farms_it_too() {
 async fn a_game_steam_would_still_refund_waits_until_it_wouldnt() {
     let mut player = Player::new();
     player.steam.add_game(620, 0.5, 2, Some(30 * MINUTE));
-    let bought = Utc::now() - TimeDelta::days(14) + TimeDelta::hours(4);
+    let bought =
+        Timestamp::now() - SignedDuration::from_hours(24 * 14) + SignedDuration::from_hours(4);
     player.steam.bought(620, bought);
     player.starts_farming();
 
     let idle = player.sees(Status::Idle).await;
-    let ends = bought + TimeDelta::days(14);
+    let ends = bought + SignedDuration::from_hours(24 * 14);
     assert_eq!(
         idle.nothing_to_farm,
         Some(NothingToFarm::HeldBack {
@@ -358,7 +359,7 @@ async fn a_game_steam_would_still_refund_waits_until_it_wouldnt() {
     );
     let next = idle.next_look.expect("a time to look again");
     assert!(
-        (next - ends).num_seconds().abs() < 60,
+        (next - ends).as_secs().abs() < 60,
         "looks again as Steam stops refunding it, not 8 hours on: {next} for {ends}"
     );
     assert!(player.steam.played().is_empty(), "never played");
@@ -506,9 +507,9 @@ async fn after_a_takeover_the_other_devices_game_is_given_minutes_to_start() {
     player.steam.take_over();
     let waiting = player.sees(Status::Blocked).await;
     assert_eq!(waiting.blocked_by, None, "nothing plays there yet");
-    let wait = waiting.next_look.map(|at| at - Utc::now());
+    let wait = waiting.next_look.map(|at| at - Timestamp::now());
     assert!(
-        wait.is_some_and(|w| w > TimeDelta::minutes(4) && w <= TimeDelta::minutes(5)),
+        wait.is_some_and(|w| w > SignedDuration::from_mins(4) && w <= SignedDuration::from_mins(5)),
         "it says when farming carries on: {wait:?}"
     );
 
@@ -712,7 +713,7 @@ async fn badges_that_cant_be_read_are_tried_again_in_five_minutes() {
     );
     let again = player.sees(Status::Error).await.next_look;
     assert!(
-        again.is_some_and(|at| at - Utc::now() > TimeDelta::minutes(4)),
+        again.is_some_and(|at| at - Timestamp::now() > SignedDuration::from_mins(4)),
         "it says when it tries again: {again:?}"
     );
     let failed = Instant::now();
@@ -745,9 +746,11 @@ async fn a_lost_connection_is_tried_again_after_a_minute() {
         status.trouble,
         Some(Trouble::Lost("the connection to Steam dropped".into()))
     );
-    let wait = status.next_look.map(|at| at - Utc::now());
+    let wait = status.next_look.map(|at| at - Timestamp::now());
     assert!(
-        wait.is_some_and(|w| w > TimeDelta::seconds(50) && w <= TimeDelta::seconds(60)),
+        wait.is_some_and(
+            |w| w > SignedDuration::from_secs(50) && w <= SignedDuration::from_secs(60)
+        ),
         "it says when it tries again: {wait:?}"
     );
     let lost = Instant::now();

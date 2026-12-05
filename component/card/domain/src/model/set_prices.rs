@@ -1,6 +1,6 @@
 use crate::CardKind;
-use chrono::{DateTime, Utc};
 use game::AppId;
+use jiff::Timestamp;
 
 use crate::{
     Price, PricedCard,
@@ -16,16 +16,16 @@ pub struct SetPrices {
     pub foil: Vec<PricedCard>,
     /// When its prices were looked up; for a set whose only lookup failed,
     /// when that was.
-    pub fetched_at: DateTime<Utc>,
+    pub fetched_at: Timestamp,
     /// Its last lookup failed, and it's tried again then. The prices it
     /// has, if any, are from the lookup before.
-    pub retry_at: Option<DateTime<Utc>>,
+    pub retry_at: Option<Timestamp>,
 }
 
 impl SetPrices {
     /// A set whose first lookup failed at `at`: nothing priced, and tried
     /// again a day later.
-    pub fn failed(app_id: AppId, at: DateTime<Utc>) -> Self {
+    pub fn failed(app_id: AppId, at: Timestamp) -> Self {
         Self {
             app_id,
             normal: Vec::new(),
@@ -76,7 +76,7 @@ impl SetPrices {
 
     /// When it's next due a lookup: when its prices turn 6 hours old, or
     /// after a failed lookup, a day after it.
-    pub fn due_at(&self) -> DateTime<Utc> {
+    pub fn due_at(&self) -> Timestamp {
         self.retry_at
             .unwrap_or_else(|| later(self.fetched_at, FRESH_FOR))
     }
@@ -84,16 +84,14 @@ impl SetPrices {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeDelta;
+    use jiff::SignedDuration;
     use money::{Currency, Money};
 
     use super::*;
     use crate::PriceQuote;
 
-    fn noon() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-09-29T12:00:00Z")
-            .unwrap()
-            .to_utc()
+    fn noon() -> Timestamp {
+        "2026-09-29T12:00:00Z".parse::<Timestamp>().unwrap()
     }
 
     fn listed(name: &str, hash: &str, ask: i64) -> PricedCard {
@@ -134,10 +132,10 @@ mod tests {
             Price::NoMarket,
             "not listed"
         );
-        assert_eq!(portal.due_at(), noon() + TimeDelta::hours(6));
+        assert_eq!(portal.due_at(), noon() + SignedDuration::from_hours(6));
 
         let failed = SetPrices {
-            retry_at: Some(noon() + TimeDelta::hours(30)),
+            retry_at: Some(noon() + SignedDuration::from_hours(30)),
             ..portal
         };
         assert!(
@@ -147,13 +145,13 @@ mod tests {
         assert_eq!(
             failed.price("Atlas", CardKind::Normal),
             Price::Failed {
-                retry_at: noon() + TimeDelta::hours(30)
+                retry_at: noon() + SignedDuration::from_hours(30)
             }
         );
-        assert_eq!(failed.due_at(), noon() + TimeDelta::hours(30));
+        assert_eq!(failed.due_at(), noon() + SignedDuration::from_hours(30));
         assert_eq!(
             SetPrices::failed(AppId(620), noon()).due_at(),
-            noon() + TimeDelta::hours(24)
+            noon() + SignedDuration::from_hours(24)
         );
     }
 }

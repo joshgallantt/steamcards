@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use tokio::sync::mpsc;
 
 use crate::{FarmingEvent, FarmingStatus, FarmingUpdate, Status, Trouble};
@@ -44,11 +44,11 @@ impl Reporter {
 
     /// An error's status: what went wrong, and when the farmer tries again,
     /// if it does.
-    pub(crate) fn stage_trouble(&self, trouble: Trouble, again: Option<DateTime<Utc>>) {
+    pub(crate) fn stage_trouble(&self, trouble: Trouble, again: Option<Timestamp>) {
         self.staged(Status::Error, Some(trouble), again);
     }
 
-    fn staged(&self, status: Status, trouble: Option<Trouble>, next_look: Option<DateTime<Utc>>) {
+    fn staged(&self, status: Status, trouble: Option<Trouble>, next_look: Option<Timestamp>) {
         let last = self.last.lock().unwrap().clone();
         self.status(FarmingStatus {
             status,

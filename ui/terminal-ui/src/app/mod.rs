@@ -15,7 +15,6 @@ use std::{
 
 use account::{Account as SignedIn, Wallet};
 use card::{CardSets, PriceBook, PriceEvent};
-use chrono::{DateTime, FixedOffset, Local, Utc};
 use crossterm::{
     event::{Event, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
     execute,
@@ -24,6 +23,7 @@ use crossterm::{
 use farming::{FarmingStatus, FarmingUpdate, farm_order};
 use futures::StreamExt;
 use game::{AppId, SteamLibrary};
+use jiff::{Timestamp, tz::TimeZone};
 use preferences::{Preferences, PreferencesError, Tier};
 use ratatui::{DefaultTerminal, Frame, Terminal, backend::CrosstermBackend};
 use session::Session;
@@ -63,20 +63,15 @@ pub(crate) const CONTINUE_ROW: usize = 1;
 /// same on any machine, on any day.
 #[derive(Clone, Copy)]
 pub(crate) struct Clock {
-    pub(crate) now: fn() -> DateTime<Utc>,
-    pub(crate) zone: fn() -> FixedOffset,
+    pub(crate) now: fn() -> Timestamp,
+    pub(crate) zone: fn() -> TimeZone,
 }
 
 impl Clock {
     const SYSTEM: Self = Self {
-        now: Utc::now,
-        zone: local_zone,
+        now: Timestamp::now,
+        zone: TimeZone::system,
     };
-}
-
-/// The system's time zone, as it is now (it changes with daylight saving).
-fn local_zone() -> FixedOffset {
-    *Local::now().offset()
 }
 
 pub(crate) enum Overlay {
@@ -103,9 +98,9 @@ pub(crate) struct Ctx<'a> {
     pub(crate) queue: &'a Queue,
     pub(crate) account: Option<&'a SignedIn>,
     pub(crate) prefs: &'a Preferences,
-    pub(crate) now: DateTime<Utc>,
+    pub(crate) now: Timestamp,
     /// The time zone times are shown in.
-    pub(crate) zone: FixedOffset,
+    pub(crate) zone: TimeZone,
     /// The library as it's best known, and the games that will be farmed,
     /// in farm order.
     pub(crate) library: &'a SteamLibrary,
@@ -376,7 +371,7 @@ impl App {
 
     fn push_log(&mut self, kind: EventKind, text: String) {
         self.log.push(LogEntry {
-            at: (self.clock.now)().with_timezone(&(self.clock.zone)()),
+            at: (self.clock.now)().to_zoned_datetime((self.clock.zone)()),
             received: Instant::now(),
             kind,
             text,

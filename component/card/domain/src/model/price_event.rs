@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
 use game::AppId;
+use jiff::Timestamp;
 
 use crate::MarketPause;
 
@@ -14,8 +14,8 @@ pub enum PriceEvent {
     /// how many, and when the next round is due.
     AllPriced {
         games: usize,
-        next_round: Option<DateTime<Utc>>,
-        at: DateTime<Utc>,
+        next_round: Option<Timestamp>,
+        at: Timestamp,
     },
     /// Steam turned a lookup down: lookups wait until the pause ends.
     /// `again` when it turned down the lookup sent to see whether the last
@@ -33,6 +33,6 @@ pub enum PriceEvent {
     Unanswered {
         why: String,
         wait: Duration,
-        retry_at: DateTime<Utc>,
+        retry_at: Timestamp,
     },
 }

@@ -2,9 +2,9 @@
 // don't mind about, what they skipped, and what's done. Pure data — built
 // fresh from the latest farming status and preferences on every frame.
 
-use chrono::{DateTime, Utc};
 use farming::{LeftOut, left_out};
 use game::{AppId, Game, SteamLibrary};
+use jiff::Timestamp;
 use preferences::{Preferences, Tier};
 use session::Mode;
 
@@ -61,7 +61,7 @@ impl Queue {
         playing: &[AppId],
         mode: Option<Mode>,
         prefs: &Preferences,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Self {
         let place = |g: &Game| order.iter().position(|&id| id == g.app_id);
         let mut games: Vec<&Game> = library.games().iter().collect();
@@ -125,8 +125,8 @@ mod tests {
 
     use super::*;
 
-    fn now() -> DateTime<Utc> {
-        DateTime::from_timestamp(1_790_553_600, 0).unwrap()
+    fn now() -> Timestamp {
+        Timestamp::from_second(1_790_553_600).unwrap()
     }
 
     fn ids(q: &Queue, section: Section) -> Vec<u32> {

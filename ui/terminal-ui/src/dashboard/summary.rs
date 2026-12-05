@@ -4,8 +4,8 @@ use account::Wallet;
 use card::{
     Basis, CardKind, HeldCard, Price, PriceBook, held_value, on_completion, value_left, value_of,
 };
-use chrono::{DateTime, Utc};
 use game::{AppId, Game, SteamLibrary};
+use jiff::Timestamp;
 use money::Money;
 use session::{DropCard, Forecast, Session};
 
@@ -55,7 +55,7 @@ impl Summary {
         before_drops: u8,
         book: &PriceBook,
         wallet: Option<&Wallet>,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Self {
         let farmed: Vec<&Game> = order
             .iter()
@@ -157,7 +157,7 @@ pub enum CardName {
 /// A card that dropped this session, as its list shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionCard {
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
     pub game: String,
     pub card: CardName,
     pub price: CardPrice,
@@ -273,15 +273,17 @@ mod tests {
         AssetId, CardAsset, PriceQuote, PricedCard, SetPrices,
         test_support::{listing, pounds},
     };
-    use chrono::TimeZone;
     use game::CardDrops;
     use money::Currency;
     use session::{Drop, Mode, Stretch};
 
     use super::*;
 
-    fn at(h: u32, m: u32) -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 9, 29, h, m, 0).unwrap()
+    fn at(h: i8, m: i8) -> Timestamp {
+        jiff::civil::datetime(2026, 9, 29, h, m, 0, 0)
+            .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+            .unwrap()
+            .timestamp()
     }
 
     fn heavy_rain() -> Game {

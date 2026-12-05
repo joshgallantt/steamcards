@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use card::CardSets;
-use chrono::{DateTime, Utc};
 use game::{AppId, SteamLibrary};
+use jiff::Timestamp;
 use session::{Mode, Session, SetAside};
 
 use crate::{NothingToFarm, Status, Trouble};
@@ -26,7 +26,7 @@ pub struct FarmingStatus {
     pub blocked_by: Option<AppId>,
     /// When the farmer next looks at the cards; after an error, when it
     /// tries again.
-    pub next_look: Option<DateTime<Utc>>,
+    pub next_look: Option<Timestamp>,
     /// How often the game farmed alone has its cards looked at: every 5
     /// minutes on its last card, else every quarter of an hour. `None`
     /// when nothing is farmed alone.

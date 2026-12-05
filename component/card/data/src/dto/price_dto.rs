@@ -1,5 +1,5 @@
 use card::{Price, PriceQuote};
-use chrono::DateTime;
+use jiff::Timestamp;
 use money::{Currency, Money};
 use serde::{Deserialize, Serialize};
 
@@ -34,14 +34,14 @@ impl PriceDto {
             Price::NoMarket => state("no market"),
             Price::NotMarketable => state("not marketable"),
             Price::Failed { retry_at } => Self {
-                retry_at: Some(retry_at.timestamp()),
+                retry_at: Some(retry_at.as_second()),
                 ..state("failed")
             },
             Price::Known(quote) => Self {
                 ask: quote.ask.map(|m| m.minor),
                 ask_depth: quote.ask_depth,
                 currency: quote.ask.map_or(0, |m| m.currency.id()),
-                fetched_at: quote.fetched_at.timestamp(),
+                fetched_at: quote.fetched_at.as_second(),
                 ..state("known")
             },
         }
@@ -49,7 +49,7 @@ impl PriceDto {
 
     /// `None` for a state it doesn't know, or a time that doesn't read.
     pub(crate) fn to_domain(&self) -> Option<Price> {
-        let time = |seconds| DateTime::from_timestamp(seconds, 0);
+        let time = |seconds| Timestamp::from_second(seconds).ok();
         Some(match self.state.as_str() {
             "pending" => Price::Pending,
             "no market" => Price::NoMarket,
@@ -72,12 +72,12 @@ impl PriceDto {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{DateTime, Utc};
+    use jiff::Timestamp;
 
     use super::*;
 
-    fn at(seconds: i64) -> DateTime<Utc> {
-        DateTime::from_timestamp(seconds, 0).unwrap()
+    fn at(seconds: i64) -> Timestamp {
+        Timestamp::from_second(seconds).unwrap()
     }
 
     fn known(ask: Option<i64>) -> Price {

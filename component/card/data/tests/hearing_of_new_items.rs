@@ -6,10 +6,10 @@ use std::{sync::Arc, time::Duration};
 
 use card::{AssetId, CardRepository, NewItem};
 use card_data::{DefaultCardRepository, SteamCardClient};
-use chrono::DateTime;
 use config_file::{ConfigFile, CredentialStore, Credentials};
 use debug_log::DebugLog;
 use game::AppId;
+use jiff::Timestamp;
 use steam_api::{
     SteamClient,
     cm::UnseenItem,
@@ -73,7 +73,7 @@ fn heard(card: UnseenItem) -> NewItem {
         app_id: card.source_app_id.map(AppId),
         gained_at: card
             .gained_at
-            .and_then(|at| DateTime::from_timestamp(at.into(), 0)),
+            .and_then(|at| Timestamp::from_second(at.into()).ok()),
     }
 }
 

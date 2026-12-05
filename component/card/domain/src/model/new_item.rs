@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use game::AppId;
+use jiff::Timestamp;
 
 use crate::AssetId;
 
@@ -12,5 +12,5 @@ pub struct NewItem {
     /// The game it came from, when Steam says.
     pub app_id: Option<AppId>,
     /// When it arrived, when Steam says.
-    pub gained_at: Option<DateTime<Utc>>,
+    pub gained_at: Option<Timestamp>,
 }

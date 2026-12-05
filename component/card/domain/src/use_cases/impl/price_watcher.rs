@@ -3,8 +3,8 @@
 
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
-use chrono::{DateTime, Utc};
 use game::AppId;
+use jiff::Timestamp;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -108,7 +108,7 @@ impl PriceWatcher {
     }
 
     /// Everything wanted is priced: says so, and when the next round is.
-    fn all_priced(&self, wanted: &[AppId], book: &PriceBook, now: DateTime<Utc>) {
+    fn all_priced(&self, wanted: &[AppId], book: &PriceBook, now: Timestamp) {
         let next_round = wanted
             .iter()
             .filter_map(|id| book.sets.get(id))
@@ -149,7 +149,7 @@ impl PriceWatcher {
 
 /// Whether a game's set is due a lookup: never looked up, 6 hours old, or a
 /// day after a failed lookup.
-fn is_due(book: &PriceBook, app_id: AppId, now: DateTime<Utc>) -> bool {
+fn is_due(book: &PriceBook, app_id: AppId, now: Timestamp) -> bool {
     book.sets.get(&app_id).is_none_or(|set| set.due_at() <= now)
 }
 

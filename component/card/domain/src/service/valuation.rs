@@ -4,8 +4,8 @@
 //! have a minimum, so the two differ (research §1.4).
 
 use account::Wallet;
-use chrono::{DateTime, Utc};
 use game::{AppId, SteamLibrary};
+use jiff::Timestamp;
 use money::Money;
 
 use crate::{Basis, Estimate, Held, HeldCard, Price, PriceBook, SetPrices};
@@ -41,7 +41,7 @@ pub fn held_value(
     book: &PriceBook,
     basis: Basis,
     wallet: &Wallet,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Held {
     let mut held = Held {
         total: Money::zero(wallet.currency),
@@ -153,18 +153,16 @@ mod tests {
     use std::time::Duration;
 
     use crate::CardKind;
-    use chrono::TimeDelta;
     use game::{AppId, CardDrops, Game};
+    use jiff::SignedDuration;
 
     use super::*;
     use money::Currency;
 
     use crate::{PriceQuote, PricedCard};
 
-    fn noon() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-09-29T12:00:00Z")
-            .unwrap()
-            .to_utc()
+    fn noon() -> Timestamp {
+        "2026-09-29T12:00:00Z".parse::<Timestamp>().unwrap()
     }
 
     fn pounds() -> Wallet {
@@ -340,9 +338,9 @@ mod tests {
         let mut book = PriceBook::default();
         book.sets.insert(AppId(10), set(10, &[5]));
         let mut fresh = set(20, &[8]);
-        fresh.fetched_at = noon() + TimeDelta::hours(7);
+        fresh.fetched_at = noon() + SignedDuration::from_hours(7);
         if let Price::Known(q) = &mut fresh.normal[0].price {
-            q.fetched_at = noon() + TimeDelta::hours(7);
+            q.fetched_at = noon() + SignedDuration::from_hours(7);
         }
         book.sets.insert(AppId(20), fresh);
         let cards = [
@@ -350,7 +348,7 @@ mod tests {
             HeldCard::named(AppId(20), "Card 0", CardKind::Normal),
         ];
 
-        let at = |hours| noon() + TimeDelta::hours(hours);
+        let at = |hours| noon() + SignedDuration::from_hours(hours);
         let held = held_value(&cards, 0, &book, Basis::List, &pounds(), at(8));
         assert_eq!(held.total, Money::new(13, Currency::GBP));
         assert_eq!(held.oldest, Some(Duration::from_secs(8 * 60 * 60)));

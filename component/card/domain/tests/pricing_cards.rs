@@ -14,8 +14,8 @@ use card::{
     RefreshCardPricesUseCase, SetCardsToPriceUseCase,
     test_support::{self, FakeCardPriceRepository},
 };
-use chrono::{DateTime, TimeDelta, Utc};
 use game::AppId;
+use jiff::{SignedDuration, Timestamp};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -27,10 +27,8 @@ const HADES: u32 = 1_145_360;
 const CELESTE: u32 = 504_230;
 
 /// How long from `at` until `next`, as the screens count it.
-fn between(at: DateTime<Utc>, next: Option<DateTime<Utc>>) -> Duration {
-    (next.expect("a next round") - at)
-        .to_std()
-        .unwrap_or_default()
+fn between(at: Timestamp, next: Option<Timestamp>) -> Duration {
+    Duration::try_from(next.expect("a next round") - at).unwrap_or_default()
 }
 
 /// Someone farming with prices on screen.
@@ -117,7 +115,7 @@ impl Player {
         tokio::time::sleep(d).await;
     }
 
-    fn now(&self) -> DateTime<Utc> {
+    fn now(&self) -> Timestamp {
         (self.clock)()
     }
 
@@ -145,8 +143,8 @@ impl Drop for Player {
     }
 }
 
-fn after(start: DateTime<Utc>, d: Duration) -> DateTime<Utc> {
-    start + TimeDelta::from_std(d).unwrap()
+fn after(start: Timestamp, d: Duration) -> Timestamp {
+    start + SignedDuration::try_from(d).unwrap()
 }
 
 #[tokio::test(start_paused = true)]
@@ -367,7 +365,7 @@ async fn a_pause_that_outlasts_the_clock_after_a_sleep_is_told_once() {
     // turns the next three asks away.
     player.market.holds_pause(
         MarketPause {
-            until: start - TimeDelta::minutes(1),
+            until: start - SignedDuration::from_mins(1),
             step: 40 * MINUTE,
         },
         3,
@@ -493,7 +491,7 @@ async fn a_market_that_cant_be_asked_is_asked_again_soon_and_nothing_is_failed()
 #[tokio::test(start_paused = true)]
 async fn prices_from_before_stay_while_the_market_cant_be_asked() {
     let player = Player::new();
-    let eight_hours_ago = player.now() - TimeDelta::hours(8);
+    let eight_hours_ago = player.now() - SignedDuration::from_hours(8);
     player.market.knows(vec![test_support::set_prices(
         CELESTE,
         &[("Badeline", 6)],
@@ -516,7 +514,7 @@ async fn prices_from_before_stay_while_the_market_cant_be_asked() {
 async fn prices_from_before_a_failed_lookup_are_still_shown() {
     let mut player = Player::new();
     let start = player.now();
-    let eight_hours_ago = start - TimeDelta::hours(8);
+    let eight_hours_ago = start - SignedDuration::from_hours(8);
     player.market.knows(vec![test_support::set_prices(
         CELESTE,
         &[("Badeline", 6)],

@@ -2,8 +2,8 @@ use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use card::{CardKind, Lookup, MarketPause, Price, PriceQuote, PricedCard};
-use chrono::{DateTime, Utc};
 use game::AppId;
+use jiff::Timestamp;
 use money::{Currency, Money};
 use steam_api::SteamClient;
 
@@ -138,7 +138,7 @@ impl MarketClient for SteamMarketClient {
             Lookup::Paused(pause) => return Ok(Lookup::Paused(pause)),
             Lookup::Unanswered(why) => return Ok(Lookup::Unanswered(why)),
         };
-        let now = Utc::now();
+        let now = Timestamp::now();
         Ok(Lookup::Found(
             listed
                 .into_iter()
@@ -177,7 +177,7 @@ fn is_kind(card: &Listed, kind: CardKind) -> bool {
 /// Valve's currencies its text is written as: shown so, and never counted
 /// with the wallet's (rule 3), as an account without a wallet's prices
 /// are. A price written as none isn't used.
-fn to_priced_card(card: Listed, currency: Currency, now: DateTime<Utc>) -> PricedCard {
+fn to_priced_card(card: Listed, currency: Currency, now: Timestamp) -> PricedCard {
     let price = if card.sell_listings == 0 || card.sell_price <= 0 {
         Price::NoMarket
     } else {
@@ -216,8 +216,8 @@ fn is_written_as(money: Money, text: &str) -> bool {
 mod tests {
     use super::*;
 
-    fn at(seconds: i64) -> DateTime<Utc> {
-        DateTime::from_timestamp(seconds, 0).unwrap()
+    fn at(seconds: i64) -> Timestamp {
+        Timestamp::from_second(seconds).unwrap()
     }
 
     fn listed(name: &str, price: i64, text: &str, listings: u32) -> Listed {

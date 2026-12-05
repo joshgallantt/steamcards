@@ -33,16 +33,14 @@ impl PriceBook {
 #[cfg(test)]
 mod tests {
     use crate::CardKind;
-    use chrono::{DateTime, Utc};
+    use jiff::Timestamp;
     use money::{Currency, Money};
 
     use super::*;
     use crate::{PriceQuote, PricedCard};
 
-    fn noon() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-09-29T12:00:00Z")
-            .unwrap()
-            .to_utc()
+    fn noon() -> Timestamp {
+        "2026-09-29T12:00:00Z".parse::<Timestamp>().unwrap()
     }
 
     fn known(ask: i64) -> Price {

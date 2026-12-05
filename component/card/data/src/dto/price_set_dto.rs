@@ -1,6 +1,6 @@
 use card::SetPrices;
-use chrono::DateTime;
 use game::AppId;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::dto::PricedCardDto;
@@ -24,8 +24,8 @@ impl PriceSetDto {
     pub(crate) fn new(set: &SetPrices) -> Self {
         Self {
             app_id: set.app_id.0,
-            fetched_at: set.fetched_at.timestamp(),
-            retry_at: set.retry_at.map(|at| at.timestamp()),
+            fetched_at: set.fetched_at.as_second(),
+            retry_at: set.retry_at.map(|at| at.as_second()),
             normal: set.normal.iter().map(PricedCardDto::new).collect(),
             foil: set.foil.iter().map(PricedCardDto::new).collect(),
         }
@@ -44,9 +44,9 @@ impl PriceSetDto {
             app_id: AppId(self.app_id),
             normal: cards(self.normal)?,
             foil: cards(self.foil)?,
-            fetched_at: DateTime::from_timestamp(self.fetched_at, 0)?,
+            fetched_at: Timestamp::from_second(self.fetched_at).ok()?,
             retry_at: match self.retry_at {
-                Some(at) => Some(DateTime::from_timestamp(at, 0)?),
+                Some(at) => Some(Timestamp::from_second(at).ok()?),
                 None => None,
             },
         })

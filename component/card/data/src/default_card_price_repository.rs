@@ -2,15 +2,15 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use card::{CardKind, CardPriceRepository, Lookup, PriceBook, PricedCard, SetPrices};
-use chrono::{DateTime, TimeDelta, Utc};
 use debug_log::DebugLog;
 use game::AppId;
+use jiff::{SignedDuration, Timestamp};
 
 use crate::{MarketClient, PriceStore};
 
 /// How long a set's prices are kept once looked up: shown dim with their
 /// age after 6 hours, and gone after a week (research §1.3's cache).
-const KEPT_FOR: TimeDelta = TimeDelta::days(7);
+const KEPT_FOR: SignedDuration = SignedDuration::from_hours(24 * 7);
 
 /// The prices looked up through the client, the book of them in memory,
 /// and what's kept of them in the store.
@@ -29,7 +29,7 @@ impl DefaultCardPriceRepository {
         if let Some(pause) = store.pause() {
             client.resume(pause);
         }
-        let now = Utc::now();
+        let now = Timestamp::now();
         let mut book = PriceBook::default();
         for set in store.sets() {
             if is_kept(&set, now) {
@@ -61,7 +61,7 @@ impl CardPriceRepository for DefaultCardPriceRepository {
     }
 
     fn keep_set(&self, set: SetPrices) {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let book = {
             let mut book = self.book.lock().unwrap();
             let mut next = PriceBook::clone(&book);
@@ -95,6 +95,6 @@ impl CardPriceRepository for DefaultCardPriceRepository {
     }
 }
 
-fn is_kept(set: &SetPrices, now: DateTime<Utc>) -> bool {
+fn is_kept(set: &SetPrices, now: Timestamp) -> bool {
     now - set.fetched_at <= KEPT_FOR
 }

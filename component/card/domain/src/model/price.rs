@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use crate::{
     PriceQuote,
@@ -18,13 +18,13 @@ pub enum Price {
     NotMarketable,
     /// Steam's answer couldn't be used. It's looked up again then.
     Failed {
-        retry_at: DateTime<Utc>,
+        retry_at: Timestamp,
     },
 }
 
 impl Price {
     /// A lookup that failed at `at`: it's tried again a day later.
-    pub fn failed(at: DateTime<Utc>) -> Price {
+    pub fn failed(at: Timestamp) -> Price {
         Price::Failed {
             retry_at: later(at, RETRY_FAILED),
         }
@@ -33,14 +33,12 @@ impl Price {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeDelta;
+    use jiff::SignedDuration;
 
     use super::*;
 
-    fn noon() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-09-29T12:00:00Z")
-            .unwrap()
-            .to_utc()
+    fn noon() -> Timestamp {
+        "2026-09-29T12:00:00Z".parse::<Timestamp>().unwrap()
     }
 
     #[test]
@@ -48,7 +46,7 @@ mod tests {
         assert_eq!(
             Price::failed(noon()),
             Price::Failed {
-                retry_at: noon() + TimeDelta::hours(24)
+                retry_at: noon() + SignedDuration::from_hours(24)
             }
         );
     }

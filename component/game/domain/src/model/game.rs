@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use crate::{AppId, CardDrops, REFUND_UNDER_HOURS, REFUND_WITHIN};
 
@@ -24,7 +24,7 @@ pub struct Game {
     /// When the account bought it, when that was lately enough that Steam
     /// may still refund it: within [`REFUND_WITHIN`]. A product key, a gift
     /// to itself or a free game isn't bought.
-    pub bought_at: Option<DateTime<Utc>>,
+    pub bought_at: Option<Timestamp>,
 }
 
 impl Game {
@@ -46,14 +46,14 @@ impl Game {
     }
 
     /// When Steam stops refunding it, if it was bought lately.
-    pub fn refund_ends(&self) -> Option<DateTime<Utc>> {
+    pub fn refund_ends(&self) -> Option<Timestamp> {
         self.bought_at.map(|at| at + REFUND_WITHIN)
     }
 
     /// Whether Steam would still refund it at `now`: bought within the last
     /// 14 days, and played for under 2 hours. Playing it longer would cost
     /// the refund.
-    pub fn is_refundable(&self, now: DateTime<Utc>) -> bool {
+    pub fn is_refundable(&self, now: Timestamp) -> bool {
         self.hours < REFUND_UNDER_HOURS && self.refund_ends().is_some_and(|ends| now < ends)
     }
 }
@@ -62,7 +62,7 @@ impl Game {
 mod tests {
     use super::*;
 
-    use chrono::TimeDelta;
+    use jiff::SignedDuration;
 
     fn played(hours: f64) -> Game {
         Game {
@@ -79,8 +79,8 @@ mod tests {
         }
     }
 
-    fn day(n: i64) -> DateTime<Utc> {
-        DateTime::from_timestamp(1_790_553_600, 0).unwrap() + TimeDelta::days(n)
+    fn day(n: i64) -> Timestamp {
+        Timestamp::from_second(1_790_553_600).unwrap() + SignedDuration::from_hours(24 * n)
     }
 
     #[test]

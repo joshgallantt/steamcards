@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use crate::{Drop, Finished, Forecast, Stretch};
 
@@ -9,7 +9,7 @@ use crate::{Drop, Finished, Forecast, Stretch};
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Session {
     /// When farming first started.
-    pub started_at: DateTime<Utc>,
+    pub started_at: Timestamp,
     /// Drops left in the games it farms, as the farm order stood when the
     /// session first read the library: skipped games and sale badges are
     /// left out. `None` until it has.
@@ -30,27 +30,29 @@ pub struct Session {
 impl Session {
     /// How long it has played by `now`: its stretches added up. Waiting for
     /// another device, and pauses, don't count.
-    pub fn time_played(&self, now: DateTime<Utc>) -> Duration {
+    pub fn time_played(&self, now: Timestamp) -> Duration {
         self.stretches
             .iter()
-            .map(|s| (s.to.unwrap_or(now) - s.from).to_std().unwrap_or_default())
+            .map(|s| Duration::try_from(s.to.unwrap_or(now) - s.from).unwrap_or_default())
             .sum()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
     use game::AppId;
 
     use super::*;
     use crate::Mode;
 
-    fn at(h: u32, m: u32) -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 10, 2, h, m, 0).unwrap()
+    fn at(h: i8, m: i8) -> Timestamp {
+        jiff::civil::datetime(2026, 10, 2, h, m, 0, 0)
+            .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+            .unwrap()
+            .timestamp()
     }
 
-    fn stretch(from: DateTime<Utc>, to: Option<DateTime<Utc>>) -> Stretch {
+    fn stretch(from: Timestamp, to: Option<Timestamp>) -> Stretch {
         Stretch {
             app_ids: vec![AppId(620)],
             mode: Mode::Cards,

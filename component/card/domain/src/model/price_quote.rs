@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use money::Money;
 
 use crate::model::rules::{FRESH_FOR, between};
@@ -13,34 +13,32 @@ pub struct PriceQuote {
     pub ask: Option<Money>,
     /// How many are listed.
     pub ask_depth: Option<u32>,
-    pub fetched_at: DateTime<Utc>,
+    pub fetched_at: Timestamp,
 }
 
 impl PriceQuote {
     /// How old it is at `now`.
-    pub fn age(&self, now: DateTime<Utc>) -> Duration {
+    pub fn age(&self, now: Timestamp) -> Duration {
         between(self.fetched_at, now)
     }
 
     /// Older than 6 hours: it's shown dim with its age, and still counts.
-    pub fn is_stale(&self, now: DateTime<Utc>) -> bool {
+    pub fn is_stale(&self, now: Timestamp) -> bool {
         self.age(now) > FRESH_FOR
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeDelta;
+    use jiff::SignedDuration;
     use money::Currency;
 
     use super::*;
 
     const HOUR: Duration = Duration::from_secs(60 * 60);
 
-    fn noon() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-09-29T12:00:00Z")
-            .unwrap()
-            .to_utc()
+    fn noon() -> Timestamp {
+        "2026-09-29T12:00:00Z".parse::<Timestamp>().unwrap()
     }
 
     #[test]
@@ -50,7 +48,7 @@ mod tests {
             ask_depth: Some(10),
             fetched_at: noon(),
         };
-        let at = |hours: i64| noon() + TimeDelta::hours(hours);
+        let at = |hours: i64| noon() + SignedDuration::from_hours(hours);
         assert!(!quote.is_stale(at(6)));
         assert!(quote.is_stale(at(8)));
         assert_eq!(quote.age(at(8)), 8 * HOUR);

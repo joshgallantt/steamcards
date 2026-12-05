@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 /// Why there's nothing to farm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,7 +16,7 @@ pub enum NothingToFarm {
     /// the first until `refundable_until`. The rest are skipped.
     HeldBack {
         private: bool,
-        refundable_until: Option<DateTime<Utc>>,
+        refundable_until: Option<Timestamp>,
     },
     /// Steam isn't dropping cards for the games left: sale events' badges,
     /// and games set aside too often.

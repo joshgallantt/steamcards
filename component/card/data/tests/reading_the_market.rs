@@ -8,10 +8,10 @@ use std::{sync::Arc, time::Duration};
 
 use card::{CardKind, Lookup, MarketPause, Price, PriceQuote};
 use card_data::{MarketClient, MarketPace, SteamMarketClient};
-use chrono::{TimeDelta, Utc};
 use config_file::{ConfigFile, CredentialStore, Credentials};
 use debug_log::DebugLog;
 use game::AppId;
+use jiff::{SignedDuration, Timestamp};
 use money::{Currency, Money};
 use steam_api::{
     EResult, SteamClient,
@@ -37,7 +37,7 @@ fn quick() -> MarketPace {
 
 /// Waits until a moment after Steam's pause ends, by its own end.
 async fn past(pause: MarketPause) {
-    let left = (pause.until - Utc::now()).to_std().unwrap_or_default();
+    let left = Duration::try_from(pause.until - Timestamp::now()).unwrap_or_default();
     tokio::time::sleep(left + Duration::from_millis(50)).await;
 }
 
@@ -290,7 +290,7 @@ async fn a_pause_from_before_a_restart_is_kept() {
     let site = MockServer::start().await;
     let market = signed_in(&steam, &site, "kept");
     let pause = MarketPause {
-        until: Utc::now() + TimeDelta::minutes(20),
+        until: Timestamp::now() + SignedDuration::from_mins(20),
         step: Duration::from_secs(20 * 60),
     };
 

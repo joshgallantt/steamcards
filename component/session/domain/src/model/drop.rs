@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use game::AppId;
+use jiff::Timestamp;
 
 use crate::DropCard;
 
@@ -8,7 +8,7 @@ use crate::DropCard;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Drop {
     /// When a look at the game, or a read of the library, found it.
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
     /// The game it dropped for.
     pub app_id: AppId,
     pub card: DropCard,

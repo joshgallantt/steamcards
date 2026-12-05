@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, TimeDelta, Utc};
+use jiff::{SignedDuration, Timestamp};
 
 /// A set's prices are fresh for 6 hours; then they're looked up again, and
 /// until they are, they show dim with their age and still count (research
@@ -34,14 +34,14 @@ pub(crate) const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(60 * 60);
 pub(crate) const TICK: Duration = Duration::from_secs(30);
 
 /// `by` after `at`.
-pub(crate) fn later(at: DateTime<Utc>, by: Duration) -> DateTime<Utc> {
-    TimeDelta::from_std(by)
+pub(crate) fn later(at: Timestamp, by: Duration) -> Timestamp {
+    SignedDuration::try_from(by)
         .ok()
-        .and_then(|by| at.checked_add_signed(by))
-        .unwrap_or(DateTime::<Utc>::MAX_UTC)
+        .and_then(|by| at.checked_add(by).ok())
+        .unwrap_or(Timestamp::MAX)
 }
 
 /// How long from `from` to `to`: nothing, if `to` comes first.
-pub(crate) fn between(from: DateTime<Utc>, to: DateTime<Utc>) -> Duration {
-    (to - from).to_std().unwrap_or(Duration::ZERO)
+pub(crate) fn between(from: Timestamp, to: Timestamp) -> Duration {
+    Duration::try_from(to - from).unwrap_or(Duration::ZERO)
 }
