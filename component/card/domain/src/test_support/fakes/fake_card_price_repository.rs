@@ -46,6 +46,20 @@ pub struct FakeCardPriceRepository {
     turned_down: Mutex<Vec<DateTime<Utc>>>,
 }
 
+/// Takes one from `count`, unless it's at zero already. Rust 1.100
+/// deprecates `fetch_update` for `try_update`, which is newer than the
+/// oldest Rust steamcards builds with, so this is the loop both of them are.
+fn take_one(count: &AtomicU32) -> bool {
+    let mut seen = count.load(Ordering::Relaxed);
+    while let Some(fewer) = seen.checked_sub(1) {
+        match count.compare_exchange_weak(seen, fewer, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return true,
+            Err(now) => seen = now,
+        }
+    }
+    false
+}
+
 impl FakeCardPriceRepository {
     /// Nothing listed and nothing priced, on `clock`.
     pub fn new(clock: Clock) -> Self {
@@ -148,19 +162,13 @@ impl FakeCardPriceRepository {
     fn queue(&self) -> Option<MarketPause> {
         let now = (self.clock)();
         let mut pause = self.pause.lock().unwrap();
-        let held = self
-            .held
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
-            .is_ok();
+        let held = take_one(&self.held);
         if let Some(p) = *pause
             && (held || now < p.until)
         {
             return Some(p);
         }
-        let turned_down = self
-            .turn_down
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
-            .is_ok();
+        let turned_down = take_one(&self.turn_down);
         if !turned_down {
             *pause = None;
             return None;

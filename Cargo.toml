@@ -187,7 +187,7 @@ hex = "0.4"
 # Updating: checking a release's archive, and unpacking it
 sha2 = "0.10"
 tar = "0.4"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # CLI argument parsing
 clap = { version = "4", features = ["derive"] }
