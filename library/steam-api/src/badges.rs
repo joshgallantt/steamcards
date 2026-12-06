@@ -64,8 +64,14 @@ pub fn read_game_cards_page(app_id: u32, html: &str) -> GameCardsPage {
             hours: first(root, "div[class='badge_title_stats_playtime']")
                 .map_or(0.0, |t| decimal(&text(t))),
             cards_left: digits(&text(progress)).unwrap_or(0),
-            cards_received: first(root, "div[class='card_drop_info_header']")
-                .and_then(|h| digits(&text(h)))
+            // "Card drops received: 4". A game whose drops were earned by
+            // buying it says "Card drops earned: 7" first: all there are,
+            // not what's dropped.
+            cards_received: root
+                .select(&sel("div[class='card_drop_info_header']"))
+                .map(text)
+                .find(|t| t.to_ascii_lowercase().contains("received"))
+                .and_then(|t| digits(&t))
                 .unwrap_or(0),
             badge_level: badge_level(root),
             cards: set(root),

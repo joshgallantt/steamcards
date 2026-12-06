@@ -146,6 +146,17 @@ impl GameClient for SteamGameClient {
         for game in &mut games {
             game.private = private.contains(&game.app_id.0);
             game.bought_at = bought.get(&game.app_id.0).copied();
+            if game.drops.remaining > 0 {
+                self.steam.log().line(&format!(
+                    "badge {} {:?}: {} hrs, {} drops left, private {}, bought {:?}",
+                    game.app_id.0,
+                    game.name,
+                    game.hours,
+                    game.drops.remaining,
+                    game.private,
+                    game.bought_at
+                ));
+            }
         }
         Ok(games)
     }
