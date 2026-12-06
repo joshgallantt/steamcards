@@ -46,6 +46,17 @@ fn a_games_own_page_reads_the_same() {
 }
 
 #[test]
+fn drops_received_are_told_apart_from_drops_earned() {
+    let cards = read_game_cards_page(620, &page("gamecards-620-earned.html"));
+    let portal = cards.game.unwrap();
+    assert_eq!(
+        (portal.hours, portal.cards_received, portal.cards_left),
+        (8.6, 4, 3),
+        "7 earned by buying it: 4 received, 3 to come"
+    );
+}
+
+#[test]
 fn a_games_foils_are_on_a_page_of_their_own() {
     let foils: Vec<(String, u32)> = read_foil_cards_page(&page("gamecards-730-foil.html"))
         .into_iter()

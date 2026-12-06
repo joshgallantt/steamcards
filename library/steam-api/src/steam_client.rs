@@ -317,7 +317,17 @@ impl SteamClient {
     pub async fn game_cards(&self, app_id: u32) -> anyhow::Result<Option<BadgeGame>> {
         let path = |id: u64| format!("/profiles/{id}/gamecards/{app_id}?l=english");
         let (html, _) = self.page_as_owner(path).await?;
-        Ok(read_game_cards_page(app_id, &html).game)
+        let game = read_game_cards_page(app_id, &html).game;
+        match &game {
+            Some(g) => self.log.line(&format!(
+                "cards of {app_id}: {} hrs on record, {} drops left, {} received",
+                g.hours, g.cards_left, g.cards_received
+            )),
+            None => self
+                .log
+                .line(&format!("cards of {app_id}: no card drops on the page")),
+        }
+        Ok(game)
     }
 
     /// One game's foils, from its foil badge's card page: each foil card of
